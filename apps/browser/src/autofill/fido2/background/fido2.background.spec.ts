@@ -474,6 +474,38 @@ describe("Fido2Background", () => {
       expect(sendResponse).toHaveBeenCalledWith({ error: { message: "error" } });
     });
 
+    it("answers with an error, not an empty response, when the sender has no tab", async () => {
+      const message = {
+        command: "fido2GetCredentialRequest",
+        requestId: "123",
+        data: mock<AssertCredentialParams>(),
+      } as Fido2ExtensionMessage;
+      const sender = { id: "1", tab: undefined } as chrome.runtime.MessageSender;
+      const sendResponse = jest.fn();
+
+      sendMockExtensionMessage(message, sender, sendResponse);
+
+      expect(sendResponse).toHaveBeenCalledWith({
+        error: { message: "Cannot handle fido2GetCredentialRequest: missing sender.tab" },
+      });
+      expect(fido2ClientService.assertCredential).not.toHaveBeenCalled();
+    });
+
+    it("names every missing field in the empty-request error", async () => {
+      const message = { command: "fido2RegisterCredentialRequest" } as Fido2ExtensionMessage;
+      const sender = { id: "1", tab: undefined } as chrome.runtime.MessageSender;
+      const sendResponse = jest.fn();
+
+      sendMockExtensionMessage(message, sender, sendResponse);
+
+      expect(sendResponse).toHaveBeenCalledWith({
+        error: {
+          message:
+            "Cannot handle fido2RegisterCredentialRequest: missing sender.tab, requestId, data",
+        },
+      });
+    });
+
     describe("fido2AbortRequest message", () => {
       it("aborts the request associated with the passed abortedRequestId", async () => {
         const message = mock<Fido2ExtensionMessage>({
