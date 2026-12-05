@@ -102,6 +102,20 @@ describe("Fido2 page script with native WebAuthn support", () => {
         mockCreateCredentialsResult,
       );
     });
+
+    it("reports the response when the extension returns no result", async () => {
+      jest.clearAllMocks();
+      messenger.request = jest.fn().mockResolvedValue({
+        type: MessageTypes.CredentialCreationResponse,
+      });
+
+      await expect(navigator.credentials.create(mockCredentialCreationOptions)).rejects.toThrow(
+        `Bitwarden returned an unexpected response: ${JSON.stringify({
+          type: MessageTypes.CredentialCreationResponse,
+        })}`,
+      );
+      expect(WebauthnUtils.mapCredentialRegistrationResult).not.toHaveBeenCalled();
+    });
   });
 
   describe("get WebAuthn credentials", () => {

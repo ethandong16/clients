@@ -115,7 +115,12 @@ import { Messenger } from "./messaging/messenger";
       );
 
       if (response.type !== MessageTypes.CredentialCreationResponse || !response.result) {
-        throw new Error("Something went wrong.");
+        // The content script sends `{ error }` when the background cannot service a
+        // request, and the messenger rejects the promise for that. A response without a
+        // result arrives when the background never answered, for example with no message
+        // listener registered. Include it so that case is distinguishable from an
+        // authenticator error, which carries its own DOMException name.
+        throw new Error(`Bitwarden returned an unexpected response: ${JSON.stringify(response)}`);
       }
 
       return WebauthnUtils.mapCredentialRegistrationResult(response.result);
@@ -169,7 +174,9 @@ import { Messenger } from "./messaging/messenger";
           );
           internalAbortController.signal.removeEventListener("abort", abortListener);
           if (response.type !== MessageTypes.CredentialGetResponse || !response.result) {
-            throw new Error("Something went wrong.");
+            // Conditional mediation races the extension against the browser and swallows
+            // whichever loses, so an empty response here just means Bitwarden abstained.
+            throw new Error("Bitwarden did not answer the conditional passkey request.");
           }
 
           return WebauthnUtils.mapCredentialAssertResult(response.result);
@@ -204,7 +211,7 @@ import { Messenger } from "./messaging/messenger";
       );
 
       if (response.type !== MessageTypes.CredentialGetResponse || !response.result) {
-        throw new Error("Something went wrong.");
+        throw new Error(`Bitwarden returned an unexpected response: ${JSON.stringify(response)}`);
       }
 
       return WebauthnUtils.mapCredentialAssertResult(response.result);
