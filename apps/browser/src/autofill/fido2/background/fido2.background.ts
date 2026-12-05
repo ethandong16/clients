@@ -557,7 +557,16 @@ export class Fido2Background implements Fido2BackgroundInterface {
       isCredentialCommand &&
       (sender.tab == null || message.requestId == null || message.data == null)
     ) {
-      sendResponse(undefined);
+      // The popout and the per-tab request bookkeeping both need the tab, so a
+      // credential request without one cannot be served.
+      const missing = [
+        sender.tab == null && "sender.tab",
+        message.requestId == null && "requestId",
+        message.data == null && "data",
+      ].filter(Boolean);
+      const reason = `Cannot handle ${message.command}: missing ${missing.join(", ")}`;
+      this.logService.warning(`[Fido2Background] ${reason}`);
+      sendResponse({ error: { message: reason } });
       return true;
     }
 

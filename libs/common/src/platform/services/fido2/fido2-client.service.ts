@@ -172,11 +172,16 @@ export class Fido2ClientService<
     }
 
     if (credTypesAndPubKeyAlgs.length === 0) {
-      const requestedAlgorithms = credTypesAndPubKeyAlgs.map((p) => p.alg).join(", ");
+      const requestedAlgorithms = params.pubKeyCredParams.map((p) => p.alg).join(", ");
       this.logService?.warning(
-        `[Fido2Client] No compatible algorithms found, RP requested: ${requestedAlgorithms}`,
+        `[Fido2Client] No compatible algorithms found, RP requested: ${requestedAlgorithms}; falling back to the browser`,
       );
-      throw new DOMException("No supported key algorithms were found", "NotSupportedError");
+      // Bitwarden only mints ES256 credentials, but an RP that omits ES256 is not asking
+      // for the ceremony to fail. The browser's own authenticator may support one of the
+      // requested algorithms, such as the ML-DSA sets that WebAuthn L3 RPs offer first.
+      // Returning FallbackRequestedError hands the request to that authenticator, the same
+      // way an unsupported transport list is handled below.
+      throw new FallbackRequestedError();
     }
 
     const collectedClientData = {

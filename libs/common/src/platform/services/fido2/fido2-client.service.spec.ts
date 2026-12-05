@@ -233,20 +233,38 @@ describe("FidoAuthenticatorService", () => {
         await client.createCredential(params, windowReference);
       });
 
-      // Spec: If credTypesAndPubKeyAlgs is empty, return a DOMException whose name is "NotSupportedError", and terminate this algorithm.
-      it("should throw error if no support key algorithms were found", async () => {
+      // Bitwarden only mints ES256 credentials. An RP list without ES256 falls back to
+      // the browser, whose authenticator may support one of the other algorithms.
+      it("should fallback if no supported key algorithms were found", async () => {
         const params = createParams({
           pubKeyCredParams: [
+            { alg: -48, type: "public-key" },
+            { alg: -8, type: "public-key" },
             { alg: -9001, type: "public-key" },
-            { alg: -7, type: "not-supported" as any },
           ],
         });
 
         const result = async () => await client.createCredential(params, windowReference);
 
-        const rejects = expect(result).rejects;
-        await rejects.toMatchObject({ name: "NotSupportedError" });
-        await rejects.toBeInstanceOf(DOMException);
+        await expect(result).rejects.toThrow(FallbackRequestedError);
+      });
+
+      it("should still create a credential when ES256 is among the requested algorithms", async () => {
+        const params = createParams({
+          pubKeyCredParams: [
+            { alg: -48, type: "public-key" },
+            { alg: -7, type: "public-key" },
+          ],
+        });
+        authenticator.makeCredential.mockResolvedValue(createAuthenticatorMakeResult());
+
+        await client.createCredential(params, windowReference);
+
+        expect(authenticator.makeCredential).toHaveBeenCalledWith(
+          expect.objectContaining({ credTypesAndPubKeyAlgs: [{ alg: -7, type: "public-key" }] }),
+          windowReference,
+          expect.any(AbortController),
+        );
       });
     });
 
